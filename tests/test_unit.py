@@ -1,4 +1,5 @@
 import mailbox
+from email import message_from_bytes
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -168,6 +169,26 @@ def test_when_email_has_no_headers_then_eml_is_created(tmp_path):
     assert success == 1
     assert fail == 0
     assert (output_dir / "1.eml").exists()
+
+
+@pytest.mark.parametrize("body", [b"first", b"first\n"])
+def test_multipart_preserves_payload_before_boundary(tmp_path, body):
+    source = tmp_path / "parts.mbox"
+    source.write_bytes(
+        b"From sender@example.org Mon Jan  1 00:00:00 2024\n"
+        b"Content-Type: multipart/alternative; boundary=example\n\n"
+        b"--example\nContent-Type: text/plain\n\n" + body + b"\n"
+        b"--example\nContent-Type: text/html\n\n<b>second</b>\n"
+        b"--example--\n"
+    )
+    output = tmp_path / "out"
+    assert convert_mbox_to_eml(source, output) == (1, 0)
+    result = message_from_bytes((output / "1.eml").read_bytes())
+    assert not result.defects
+    assert [part.get_payload(decode=True) for part in result.get_payload()] == [
+        body,
+        b"<b>second</b>",
+    ]
 
 
 def test_when_email_is_multipart_then_eml_is_created_correctly(tmp_path):
