@@ -162,6 +162,9 @@ def _write_multipart(message: mailbox.mboxMessage, eml_file: BinaryIO) -> None:
         else:
             part_str: str = str(part)
             eml_file.write(part_str.encode("utf-8", errors="replace"))
+        # The newline introducing the next boundary belongs to the delimiter,
+        # independently of any trailing newline in the part itself.
+        eml_file.write(b"\n")
     eml_file.write(b"--" + boundary_bytes + b"--\n")
 
 
